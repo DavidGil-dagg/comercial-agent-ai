@@ -1,0 +1,1 @@
+data: {"type":"STATE_SNAPSHOT","rawEvent":{"type":"CUSTOM","timestamp":null,"raw_event":{"event":"on_custom_event","run_id":"019f5da2-85e8-7560-9abe-a523f5d3a715","name":"copilotkit_manually_emit_intermediate_state","tags":["seq:step:1"],"metadata":{"ls_integration":"deepagents","lc_versions":{"deep

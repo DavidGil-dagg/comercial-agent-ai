@@ -1,0 +1,226 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  font-family: system-ui, -apple-system, sans-serif;
+  background: #fafafa;
+}
+
+/* CopilotChat debe llenar su contenedor */
+[data-copilot-kit-chat] {
+  height: 100%;
+}
+
+/* Layout: avatar+voz a la izquierda, chat a la derecha */
+.app-layout {
+  display: flex;
+  flex-direction: row;
+  height: 100vh;
+  width: 100%;
+  background: #fafafa;
+}
+.app-sidebar {
+  flex: 0 0 33.333%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 16px;
+  border-right: 1px solid #eee;
+}
+.app-chat {
+  flex: 1;
+  overflow: hidden;
+  padding: 16px;
+}
+.app-chat-inner {
+  width: 90%;
+  max-width: 1100px;
+  height: 100%;
+  margin: 0 auto;
+  position: relative;
+}
+
+/* Panel (catálogo/cotización) superpuesto al chat: el chat sigue montado
+   debajo (visibility: hidden) y conserva su historial y scroll. */
+.panel-overlay {
+  position: absolute;
+  inset: 0;
+  background: #fafafa;
+  z-index: 1;
+}
+
+/* Marco del avatar: ocupa casi todo el espacio disponible del sidebar,
+   manteniendo la proporción de la imagen interna (object-fit: contain). */
+.avatar-frame {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  background-color: #eef2f7;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* En pantallas estrechas, apilar verticalmente */
+@media (max-width: 768px) {
+  .app-layout {
+    flex-direction: column;
+  }
+  .app-sidebar {
+    flex: 0 0 auto;
+    border-right: none;
+    border-bottom: 1px solid #eee;
+  }
+  .avatar-frame {
+    flex: 0 0 auto;
+    height: 320px;
+  }
+}
+
+/* Panel de productos (vista de catálogo, se superpone al chat) */
+.catalog-panel {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.catalog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  background: #fafafa;
+  padding-bottom: 8px;
+}
+.catalog-count {
+  font-size: 14px;
+  color: #666;
+  font-weight: 600;
+}
+.back-to-chat {
+  padding: 8px 14px;
+  border: 1px solid #ddd;
+  border-radius: 999px;
+  background: white;
+  color: #111;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.back-to-chat:hover {
+  background: #f0f0f0;
+}
+.product-card {
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.product-type-badge {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 600;
+  color: #2563eb;
+  background: #eff6ff;
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.product-image {
+  width: 100%;
+  max-height: 280px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f3f3f3;
+}
+.product-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.product-name {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+}
+.product-price {
+  font-size: 16px;
+  font-weight: 600;
+  color: #111;
+  margin: 0;
+}
+.product-stock {
+  font-size: 13px;
+  color: #777;
+  margin: 0;
+}
+.spec-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.spec-table th,
+.spec-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.spec-table th {
+  color: #555;
+  font-weight: 600;
+  width: 45%;
+}
+.spec-table td {
+  color: #111;
+}
+.spec-table tr:last-child th,
+.spec-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* Panel de cotización (se superpone al chat, análogo a .catalog-panel) */
+.quote-panel {
+  height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.quote-card {
+  background: white;
+  border: 1px solid #eee;
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.quote-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 12px 14px;
+  background: #eff6ff;
+  border-radius: 8px;
+  font-size: 15px;
+  color: #111;
+}
+.quote-total strong {
+  font-size: 22px;
+  color: #2563eb;
+}
