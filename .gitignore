@@ -1,11 +1,13 @@
 # Directories
 .claude/
 .agents/
+.commandcode/
 
 # Env files
 **/.env
 **/.env.*
 !.env.example
+!**/.env.example
 
 # Python
 __pycache__/

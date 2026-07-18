@@ -4,6 +4,24 @@
 
 ComercialAgent es un asistente comercial inteligente que combina lo mejor de la IA conversacional con una experiencia de usuario inmersiva. Habla con él por voz, míralo "hablar" a través de un avatar animado y deja que gestione tu catálogo de productos y genere cotizaciones al instante.
 
+## 👀 Vista previa
+
+### Presentacion
+
+<img src="./frontend/public/1.png" alt="Pantalla de presentacion de ComercialAgent" />
+
+### Catalogo de productos
+
+<img src="./frontend/public/2.png" alt="Vista del catalogo de productos en ComercialAgent" />
+
+### Vista de producto
+
+<img src="./frontend/public/3.png" alt="Vista de un producto en ComercialAgent" />
+
+### Cotizacion generada
+
+<img src="./frontend/public/4.png" alt="Vista de una cotizacion creada en ComercialAgent" />
+
 ---
 
 ## ✨ ¿Por qué ComercialAgent?
