@@ -1,243 +1,166 @@
-# 🚀 ComercialAgent
+# ComercialAgent
 
-> **Tu agente de ventas impulsado por IA — con voz, avatar y cotizaciones en tiempo real.**
+Asesora comercial con IA para una tienda de informática. Atiende por voz o por chat, busca en el catálogo y prepara cotizaciones que se pueden imprimir o guardar en PDF.
 
-ComercialAgent es un asistente comercial inteligente que combina lo mejor de la IA conversacional con una experiencia de usuario inmersiva. Habla con él por voz, míralo "hablar" a través de un avatar animado y deja que gestione tu catálogo de productos y genere cotizaciones al instante.
+![Pantalla de inicio: la asesora detrás del mostrador y el chat](./frontend/public/1.png)
 
-## 👀 Vista previa
+| Catálogo | Cotización |
+| --- | --- |
+| ![Catálogo abierto junto al chat](./frontend/public/2.png) | ![Cotización de tres productos junto al chat](./frontend/public/4.png) |
 
-### Presentacion
+Las capturas muestran el catálogo de ejemplo que incluye el proyecto. El texto de las respuestas es ilustrativo: el modelo lo redacta en cada conversación.
 
-<img src="./frontend/public/1.png" alt="Pantalla de presentacion de ComercialAgent" />
+## Qué hace
 
-### Catalogo de productos
+- **Conversación por voz.** Se habla con la asesora en tiempo real y se la puede interrumpir. El avatar mueve los labios mientras responde.
+- **Búsqueda flexible.** Entiende acentos, plurales, sinónimos («ordenador», «ratón») y un presupuesto máximo. Si nada encaja, lo dice y ofrece alternativas.
+- **Cotizaciones de varios productos.** El código calcula los totales y comprueba el stock; el modelo nunca inventa un precio.
+- **Todo a la vista.** Los productos y la cotización se abren junto al chat y se pueden volver a abrir desde la conversación.
 
-<img src="./frontend/public/2.png" alt="Vista del catalogo de productos en ComercialAgent" />
+## Puesta en marcha
 
-### Vista de producto
+### Requisitos
 
-<img src="./frontend/public/3.png" alt="Vista de un producto en ComercialAgent" />
+- [Node.js](https://nodejs.org) 20.9 o posterior
+- [uv](https://docs.astral.sh/uv/), que instala Python 3.14 si no lo tienes
+- Una clave de la [API de OpenAI](https://platform.openai.com/api-keys) con acceso a la Realtime API para la voz
 
-### Cotizacion generada
-
-<img src="./frontend/public/4.png" alt="Vista de una cotizacion creada en ComercialAgent" />
-
----
-
-## ✨ ¿Por qué ComercialAgent?
-
-- 🎙️ **Voice Agent en tiempo real** — Conversa naturalmente con el agente usando la OpenAI Realtime API. Sin tipear, solo habla.
-- 🧑‍💼 **Avatar animado** — Un avatar con animación por frames que "habla" mientras el agente responde, dándole vida a la interacción.
-- 💬 **Chat limpio e inteligente** — Interfaz minimalista que muestra solo lo importante: las herramientas que el agente ejecuta y sus resultados.
-- 🛒 **Catálogo y cotizaciones integradas** — Busca productos y genera cotizaciones profesionales sin salir de la conversación.
-- 🤖 **Deep Agent con CopilotKit v2** — Potencia de LangGraph + la fluidez de la última generación de CopilotKit.
-
----
-
-## 🏗️ Arquitectura
-
-```
-┌─────────────────────────────────────────────┐
-│           Next.js Frontend (port 3000)       │
-│                                              │
-│  ┌───────────┐  ┌────────────────────────┐  │
-│  │ SpriteAvat │  │  CopilotChat (v2)      │  │
-│  │ (hablando) │  │  + useDefaultRenderTool│  │
-│  └─────┬─────┘  └───────────┬────────────┘  │
-│        │ isTalking           │               │
-│  ┌─────┴─────┐               │               │
-│  │VoiceAgent │               │               │
-│  │ (WebRTC)  │               │               │
-│  └─────┬─────┘               │               │
-│        │                     │               │
-│  ┌─────┴─────────────────────┴──────────┐   │
-│  │  /api/copilotkit (CopilotRuntime)     │   │
-│  │  → LangGraphHttpAgent                 │   │
-│  └───────────────────┬──────────────────┘   │
-└──────────────────────┼──────────────────────┘
-                       │ HTTP (AG-UI)
-┌──────────────────────┼──────────────────────┐
-│      Python Backend (port 8123)             │
-│                                             │
-│  FastAPI                                    │
-│  ├── "/" → AG-UI endpoint (Deep Agent)      │
-│  ├── "/health" → health check               │
-│  └── "/realtime-token" → ephemeral key      │
-│                                             │
-│  Deep Agent (deepagents + CopilotKitMW)     │
-│  ├── Tools: search_product, create_quote    │
-│  └── Model: openai:gpt-4o                   │
-│                                             │
-│  OpenAI Realtime API (gpt-realtime-2.1)     │
-│  → mint ephemeral tokens for WebRTC         │
-└─────────────────────────────────────────────┘
-```
-
----
-
-## 📁 Estructura del proyecto
-
-```
-ComercialAgent/
-├── README.md                    # Este archivo
-├── .agents/
-│   └── skills/                # Skills de CopilotKit + LangChain/DeepAgents
-├── backend/
-│   ├── pyproject.toml        # uv project
-│   ├── .env                   # OPENAI_API_KEY=tu_api_key
-│   ├── langgraph.json         # Config LangGraph (para deploy)
-│   └── main.py               # FastAPI + Deep Agent + realtime token
-└── frontend/
-    ├── package.json
-    ├── next.config.ts
-    ├── postcss.config.mjs      # Sin Tailwind (estilos inline/CSS puro)
-    ├── .env.local             # LANGGRAPH_DEPLOYMENT_URL + NEXT_PUBLIC_BACKEND_URL
-    ├── public/
-    │   └── sprite/           # sprite-01.png … sprite-05.png (frames "hablando")
-    ├── app/
-    │   ├── layout.tsx         # CopilotKit provider (v2)
-    │   ├── page.tsx           # Avatar + VoiceAgent + CopilotChat + tool rendering
-    │   ├── globals.css        # Estilos limpios
-    │   └── api/
-    │       └── copilotkit/
-    │           └── route.ts     # CopilotRuntime → LangGraphHttpAgent
-    └── components/
-        ├── SpriteAvatar.tsx    # Avatar por frames PNG
-        ├── VoiceAgent.tsx      # Botón WebRTC + OpenAI Realtime API
-        ├── ProductPanel.tsx    # Panel de catálogo (superpuesto al chat)
-        └── QuotePanel.tsx      # Panel de cotización (superpuesto al chat)
-```
-
----
-
-## 🛠️ Prerequisitos
-
-- **Node.js 20+** (probado con v24)
-- **uv** (gestor de paquetes Python): https://docs.astral.sh/uv/
-- **OpenAI API key** con acceso a Realtime API
-- **Python 3.14+** (uv lo instala automáticamente)
-
----
-
-## ⚡ Instalación rápida
-
-### 1. Skills (ya instaladas)
-
-```bash
-# CopilotKit v2 skills
-npx skills add CopilotKit/CopilotKit/skills -y
-
-# LangChain / Deep Agents skills
-npx skills add langchain-ai/langchain-skills -y
-```
-
-### 2. Backend (Python + uv)
+### 1. Backend
 
 ```bash
 cd backend
-uv sync                 # Instala dependencias desde pyproject.toml
+cp .env.example .env
+uv sync
 ```
 
-Configura tu API key en `backend/.env`:
-
-```
-OPENAI_API_KEY=sk-...
-```
-
-### 3. Frontend (Next.js)
+Escribe tu clave en `backend/.env` y arranca el servidor en `http://localhost:8123`:
 
 ```bash
-cd frontend
-npm install
-```
-
-`frontend/.env.local` ya viene configurado:
-
-```
-LANGGRAPH_DEPLOYMENT_URL=http://localhost:8123
-NEXT_PUBLIC_BACKEND_URL=http://localhost:8123
-```
-
----
-
-## ▶️ Ejecución
-
-Necesitas **dos terminales** corriendo en paralelo:
-
-### Terminal 1 — Backend
-
-```bash
-cd backend
 uv run main.py
 ```
 
-Servidor en `http://localhost:8123`.
+### 2. Frontend
 
-### Terminal 2 — Frontend
+En otra terminal:
 
 ```bash
 cd frontend
+cp .env.example .env.local
+npm install
 npm run dev
 ```
 
-Abre `http://localhost:3000` y ¡empieza a vender! 🎉
+Abre `http://localhost:3000`. Usa `localhost` y no la IP del equipo: el backend solo acepta ese origen y el navegador lo exige para dar acceso al micrófono.
 
----
+### 3. Pruébalo
 
-## 💡 Cómo usarlo
+- «Enséñame todo el catálogo»
+- «Busco un portátil para trabajar»
+- «Cotiza 2 laptops y 3 ratones»
+- «¿Tienes algún accesorio por menos de 50?»
 
-1. **Chat inteligente** — Escribe un mensaje y el Deep Agent responde. Las tool calls (`search_product`, `create_quote`) se muestran con estado y resultado en tiempo real.
-2. **Avatar con personalidad** — En reposo muestra un frame fijo; cuando habla, cicla por 5 frames animados.
-3. **Voice Agent** — Pulsa "🎤 Conectar voz", concede permiso de micrófono y habla con el agente de forma natural.
-4. **Paneles emergentes** — Al buscar productos o crear cotizaciones, un panel elegante se superpone al chat conservando el historial.
+## Configuración
 
----
+| Variable | Archivo | Por defecto | Para qué sirve |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | `backend/.env` | Obligatoria | Chat y voz |
+| `OPENAI_MODEL` | `backend/.env` | `gpt-6.1-terra` | Modelo del chat |
+| `OPENAI_REASONING_EFFORT` | `backend/.env` | `low` con el modelo por defecto | Esfuerzo de razonamiento. No la definas con modelos que no razonan |
+| `LANGGRAPH_DEPLOYMENT_URL` | `frontend/.env.local` | `http://localhost:8123` | Dirección del agente para el servidor de Next.js |
+| `NEXT_PUBLIC_BACKEND_URL` | `frontend/.env.local` | `http://localhost:8123` | Dirección del backend para el navegador (voz) |
 
-## 🧩 Componentes clave
+### Usar tu propio catálogo
 
-### `SpriteAvatar.tsx`
-Animación por frames PNG que da vida al agente. En idle muestra el frame 1; al hablar, cicla los 5 frames a 12 FPS.
+Los productos están en la lista `CATALOG` de [`backend/catalog.py`](./backend/catalog.py). Cada uno lleva `id`, `name`, `type`, `price`, `stock`, `image` y `characteristics`. Guarda las imágenes en `frontend/public/products/` y pon en `image` la ruta, por ejemplo `/products/mi-producto.svg`.
 
-### `VoiceAgent.tsx`
-Conexión WebRTC directa a OpenAI Realtime API. Gestiona micrófono, audio remoto y detección de habla con limpieza automática de recursos ante cualquier error.
+El tono y las reglas de venta están en `_SALES_RULES`, en [`backend/main.py`](./backend/main.py). Las comparten el chat y la voz.
 
-### `page.tsx` — Tool Rendering
-Usa `useDefaultRenderTool` para renderizar todas las tool calls del agente en el chat de forma limpia y consistente.
+## Cómo funciona
 
-### Backend — Tools y schemas
-Los docstrings de `search_product` / `create_quote` son la única fuente de verdad: el endpoint `/realtime-token` genera los JSON schemas del Realtime API automáticamente.
+```mermaid
+flowchart LR
+    subgraph Navegador
+        Chat[Chat]
+        Voz[Voz]
+        Paneles[Productos y cotización]
+    end
+    Next["Next.js<br/>/api/copilotkit"]
+    subgraph Backend["FastAPI, puerto 8123"]
+        Agente["Deep Agent"]
+        Catalogo["catalog.py<br/>búsqueda y totales"]
+        Token["/realtime-token"]
+    end
+    Realtime["OpenAI Realtime API"]
 
----
+    Chat --> Next
+    Voz <-->|WebRTC| Realtime
+    Voz -->|clave temporal| Token
+    Voz -->|consultas| Next
+    Next -->|AG-UI| Agente
+    Agente --> Catalogo
+    Agente -->|estado compartido| Paneles
+```
 
-## 📌 Notas técnicas
+- **Un solo agente para texto y voz.** La Realtime API decide cuándo hace falta consultar algo, pero la consulta la ejecuta el mismo Deep Agent del chat. Por eso las consultas de voz quedan en el mismo historial y abren los mismos paneles.
+- **La clave de OpenAI no llega al navegador.** La voz se conecta con un token temporal que genera el backend.
+- **Dos herramientas, una definición.** `search_product` y `create_quote` se describen en sus docstrings, y de ahí salen los esquemas del chat y de la voz.
+- **Solo lo necesario.** El modelo no ve las herramientas de archivos, comandos y subagentes que Deep Agents incluye por defecto.
 
-- **CopilotKit "v2"**: API v2 (`@copilotkit/react-core/v2`), no el versionado npm.
-- **Deep Agents**: `create_deep_agent` con `CopilotKitMiddleware()`.
-- **CORS**: backend permite `http://localhost:3000`.
-- **Realtime model**: `gpt-realtime-2.1`.
+### Estructura
 
----
+```
+backend/
+  main.py               Agente, instrucciones y API
+  catalog.py            Catálogo, búsqueda y cotizaciones
+  tests/                Pruebas de catalog.py
+frontend/
+  app/page.tsx          Página: escenario, chat y paneles
+  app/globals.css       Paleta y distribución
+  app/api/copilotkit/   Conexión con el agente
+  components/           Avatar, voz, productos y cotización
+  public/avatar/        Fotogramas del avatar
+  public/products/      Ilustraciones del catálogo
+Sprites/                Fotogramas originales del avatar
+```
 
-## 🔧 Troubleshooting
+### Tecnologías
 
-| Problema | Solución |
-|----------|----------|
-| `Missing credentials` en backend | Pon `OPENAI_API_KEY` real en `backend/.env` |
-| Frontend no conecta | Verifica backend en `:8123` y `LANGGRAPH_DEPLOYMENT_URL` |
-| Avatar no se ve | Confirma que existen `sprite-01.png` … `sprite-05.png` |
-| Voice agent da error en `/realtime-token` | API key sin acceso a Realtime API o inválida |
-| Micrófono no funciona | Usa `localhost` y concede permiso en el navegador |
+Next.js 16, React 19, CopilotKit (API v2), FastAPI, Deep Agents sobre LangGraph y `gpt-realtime-2.1` para la voz.
 
----
+ESLint se mantiene en la versión 9 y TypeScript en la 6.0 porque los plugins de `eslint-config-next` todavía no admiten las siguientes.
 
-## 🚀 Próximos pasos
+## Desarrollo
 
-- [ ] Más animaciones de avatar (escuchando, pensando)
-- [ ] Renderers específicos por tool
-- [ ] Conectar voice agent al mismo Deep Agent
-- [ ] Catálogo real con base de datos
-- [ ] Deploy con LangGraph Platform
+Pruebas del backend:
 
----
+```bash
+cd backend
+uv run pytest
+```
 
-<p align="center">Hecho con ❤️ y mucho ☕ por el equipo de ComercialAgent</p>
+Lint y compilación del frontend:
+
+```bash
+cd frontend
+npm run lint
+npm run build
+```
+
+## Solución de problemas
+
+| Qué ves | Qué hacer |
+| --- | --- |
+| El backend no arranca y menciona `OPENAI_API_KEY` | Crea `backend/.env` a partir de `.env.example` y pon tu clave |
+| «No ha llegado la respuesta» en el chat | Comprueba que el backend está en marcha, que la clave es válida y que tu cuenta tiene acceso al modelo |
+| «OpenAI no ha autorizado la voz» | La clave no es válida o no tiene acceso a la Realtime API |
+| «El servidor no responde» al conectar la voz | Arranca el backend y revisa `NEXT_PUBLIC_BACKEND_URL` |
+| El navegador no tiene permiso para el micrófono | Concédelo en la barra de direcciones y vuelve a conectar |
+
+## Antes de publicarlo
+
+El proyecto está pensado para ejecutarse en local. Para abrirlo a clientes reales falta:
+
+- [ ] Proteger el backend con autenticación y límites de uso. Ahora cualquiera que llegue a `/realtime-token` puede gastar tu saldo de OpenAI, y el servidor escucha en toda la red local.
+- [ ] Guardar las conversaciones en una base de datos. Ahora viven en memoria y se pierden al reiniciar.
+- [ ] Conectar un catálogo real con stock actualizado.
+- [ ] Permitir tu dominio en la configuración de CORS de `backend/main.py`.

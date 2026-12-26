@@ -1,6 +1,7 @@
 "use client";
 
 import type { Quote } from "@/lib/types";
+import { formatDate, formatMoney } from "@/lib/format";
 
 export function QuotePanel({
   quote,
@@ -10,33 +11,51 @@ export function QuotePanel({
   onClose: () => void;
 }) {
   return (
-    <div className="quote-panel">
-      <div className="catalog-header">
-        <span className="catalog-count">Cotización {quote.quote_id}</span>
-        <button className="back-to-chat" onClick={onClose}>
-          ← Volver al chat
+    <section className="panel" aria-labelledby="quote-title">
+      <header className="panel-header">
+        <h2 id="quote-title">Cotización</h2>
+        <button type="button" className="button-quiet" onClick={onClose}>
+          Cerrar
         </button>
-      </div>
+      </header>
 
-      <article className="quote-card">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          className="product-image"
-          src={quote.product_image}
-          alt={quote.product_name}
-        />
-        <div className="product-info">
-          <h2 className="product-name">{quote.product_name}</h2>
-          <p className="product-stock">Cantidad: {quote.quantity}</p>
-          <p className="product-price">
-            Precio unitario: ${quote.unit_price.toFixed(2)}
-          </p>
-        </div>
-        <div className="quote-total">
+      <article className="quote">
+        <dl className="quote-meta">
+          <div>
+            <dt>Número</dt>
+            <dd>{quote.quote_id}</dd>
+          </div>
+          <div>
+            <dt>Fecha</dt>
+            <dd>{formatDate(quote.issued_on)}</dd>
+          </div>
+        </dl>
+
+        <ul className="quote-lines">
+          {quote.items.map((item) => (
+            <li key={item.product_id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.product_image} alt="" />
+              <div>
+                <h3>{item.product_name}</h3>
+                <p>
+                  {item.quantity} × {formatMoney(item.unit_price)}
+                </p>
+              </div>
+              <p className="quote-subtotal">{formatMoney(item.subtotal)}</p>
+            </li>
+          ))}
+        </ul>
+
+        <p className="quote-total">
           <span>Total</span>
-          <strong>${quote.total.toFixed(2)}</strong>
-        </div>
+          <strong>{formatMoney(quote.total)}</strong>
+        </p>
       </article>
-    </div>
+
+      <button type="button" className="button" onClick={() => window.print()}>
+        Imprimir o guardar en PDF
+      </button>
+    </section>
   );
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" role="img" aria-label="Ratón inalámbrico"><g stroke="#2b2627" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+<g transform="rotate(24 240 165)">
+<path d="M240 40c50 0 76 38 76 94v54c0 56-32 92-76 92s-76-36-76-92v-54c0-56 26-94 76-94z" fill="#2b2627"/>
+<path d="M181 142c0-46 15-76 43-84v84z" fill="#d9dde3" stroke="none"/>
+<path d="M299 142c0-46-15-76-43-84v84z" fill="#d9dde3" stroke="none"/>
+<path d="M181 158h118v32c0 44-25 73-59 73s-59-29-59-73z" fill="#d9dde3" stroke="none"/>
+<path d="M276 172h14v20c0 26-9 44-24 54 7-22 10-46 10-74z" fill="#ffffff" stroke="none"/>
+<rect x="229" y="76" width="22" height="48" rx="11" fill="#f6b23c" stroke-width="5"/>
+<path d="M164 150v26M164 190v22" stroke="#d8342b" stroke-width="9"/>
+</g>
+<path d="M356 66a44 44 0 0 1 30 30M364 38a74 74 0 0 1 50 50" fill="none" stroke="#1b5fbf"/>
+</g></svg>
