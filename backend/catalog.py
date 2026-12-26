@@ -116,8 +116,9 @@ def search_catalog(query: str = "", max_price: float | None = None) -> dict:
     """Busca en el catálogo y dice con honestidad cómo de buena es la coincidencia.
 
     `match` vale "all" (catálogo completo), "exact" (cumple todos los términos),
-    "partial" (cumple solo algunos) o "none" (nada encaja; `products` trae el
-    catálogo como alternativa).
+    "partial" (cumple solo algunos) o "none" (nada encaja; `products` trae
+    alternativas: lo pedido por encima del presupuesto o, si no existe, otros
+    productos).
     """
     terms = list(
         dict.fromkeys(
@@ -142,7 +143,10 @@ def search_catalog(query: str = "", max_price: float | None = None) -> dict:
             ranked.append((hits, sum(scores), product))
 
     if not ranked:
-        return {"match": "none", "products": list(CATALOG)}
+        # Lo que pide existe pero se pasa del presupuesto: que vea el precio real.
+        over_budget = [p for p in CATALOG if any(_score(t, p) > 0 for t in terms)]
+        # Si no existe, solo alternativas que pueda pagar (o todas, si no hay).
+        return {"match": "none", "products": over_budget or affordable or list(CATALOG)}
 
     best = max(hits for hits, _, _ in ranked)
     ranked = [r for r in ranked if r[0] == best]

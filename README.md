@@ -63,11 +63,38 @@ Abre `http://localhost:3000`. Usa `localhost` y no la IP del equipo: el backend 
 
 | Variable | Archivo | Por defecto | Para qué sirve |
 | --- | --- | --- | --- |
-| `OPENAI_API_KEY` | `backend/.env` | Obligatoria | Chat y voz |
+| `OPENAI_API_KEY` | `backend/.env` | Obligatoria, salvo que uses un modelo local y no la voz | Chat y voz |
 | `OPENAI_MODEL` | `backend/.env` | `gpt-6.1-terra` | Modelo del chat |
 | `OPENAI_REASONING_EFFORT` | `backend/.env` | `low` con el modelo por defecto | Esfuerzo de razonamiento. No la definas con modelos que no razonan |
+| `LOCAL_MODEL` | `backend/.env` | Sin definir | Identificador de un modelo local. Si está definido, el chat lo usa en vez de OpenAI |
+| `LOCAL_MODEL_URL` | `backend/.env` | `http://localhost:1234/v1` | Dirección del servidor local |
+| `LOCAL_MODEL_CONTEXT` | `backend/.env` | `16384` | Contexto con el que has cargado el modelo, en tokens |
+| `LOCAL_REASONING_EFFORT` | `backend/.env` | Sin definir | Esfuerzo de razonamiento del modelo local, si lo admite |
 | `LANGGRAPH_DEPLOYMENT_URL` | `frontend/.env.local` | `http://localhost:8123` | Dirección del agente para el servidor de Next.js |
 | `NEXT_PUBLIC_BACKEND_URL` | `frontend/.env.local` | `http://localhost:8123` | Dirección del backend para el navegador (voz) |
+
+### Usar un modelo local
+
+El chat puede funcionar con [LM Studio](https://lmstudio.ai) en lugar de OpenAI. El modelo debe admitir llamadas a herramientas. Está probado con `google/gemma-4-12b-qat`, que ocupa 7,2 GB.
+
+1. En LM Studio, elige un motor compatible con tu tarjeta gráfica. Con el motor de CPU las respuestas pueden tardar más de un minuto.
+2. Carga el modelo y arranca el servidor:
+
+   ```bash
+   lms load <modelo> --context-length 16384
+   lms server start
+   ```
+
+3. Define estas variables en `backend/.env` y reinicia el backend. `LOCAL_MODEL` es el identificador que muestra `lms ps`:
+
+   ```env
+   LOCAL_MODEL=google/gemma-4-12b-qat
+   LOCAL_REASONING_EFFORT=none
+   ```
+
+Con `none`, Gemma responde sin razonar antes, que es bastante más rápido. No todos los modelos admiten ese valor.
+
+La voz sigue usando la Realtime API de OpenAI, porque necesita un modelo de audio.
 
 ### Usar tu propio catálogo
 
@@ -152,6 +179,7 @@ npm run build
 | --- | --- |
 | El backend no arranca y menciona `OPENAI_API_KEY` | Crea `backend/.env` a partir de `.env.example` y pon tu clave |
 | «No ha llegado la respuesta» en el chat | Comprueba que el backend está en marcha, que la clave es válida y que tu cuenta tiene acceso al modelo |
+| Error `Invalid input batch` con un modelo local | Vuelve a cargarlo con un tamaño de lote físico (*physical batch size*) de 2048 |
 | «OpenAI no ha autorizado la voz» | La clave no es válida o no tiene acceso a la Realtime API |
 | «El servidor no responde» al conectar la voz | Arranca el backend y revisa `NEXT_PUBLIC_BACKEND_URL` |
 | El navegador no tiene permiso para el micrófono | Concédelo en la barra de direcciones y vuelve a conectar |

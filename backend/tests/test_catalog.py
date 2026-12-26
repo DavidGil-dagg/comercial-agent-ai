@@ -67,3 +67,11 @@ def test_one_invalid_line_rejects_the_whole_quote():
 def test_whole_stock_can_be_quoted():
     for product in CATALOG:
         assert "error" not in build_quote([(product["id"], product["stock"])])
+
+
+def test_alternatives_respect_the_budget():
+    assert found("impresora", max_price=100) == ("none", [2, 3])
+    # Existe, pero no por ese precio: se enseña el producto y no otra cosa.
+    assert found("laptop", max_price=100) == ("none", [1])
+    # Nada entra en el presupuesto: se ofrece el catálogo.
+    assert found("impresora", max_price=5) == ("none", [1, 2, 3])
