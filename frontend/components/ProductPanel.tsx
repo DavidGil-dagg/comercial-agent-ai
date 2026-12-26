@@ -1,47 +1,62 @@
 "use client";
 
 import type { Product } from "@/lib/types";
+import { formatMoney } from "@/lib/format";
 
 export function ProductPanel({
   products,
+  busy,
+  onRequestQuote,
   onClose,
 }: {
   products: Product[];
+  /** El agente está respondiendo: no se pueden enviar más peticiones. */
+  busy: boolean;
+  onRequestQuote: (product: Product) => void;
   onClose: () => void;
 }) {
   return (
-    <div className="catalog-panel">
-      <div className="catalog-header">
-        <span className="catalog-count">
-          {products.length} producto{products.length === 1 ? "" : "s"}
-        </span>
-        <button className="back-to-chat" onClick={onClose}>
-          ← Volver al chat
+    <section className="panel" aria-labelledby="products-title">
+      <header className="panel-header">
+        <h2 id="products-title">
+          {products.length === 1 ? "1 producto" : `${products.length} productos`}
+        </h2>
+        <button type="button" className="button-quiet" onClick={onClose}>
+          Cerrar
         </button>
-      </div>
+      </header>
 
-      {products.map((p) => (
-        <article key={p.id} className="product-card">
-          <span className="product-type-badge">{p.type}</span>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="product-image" src={p.image} alt={p.name} />
-          <div className="product-info">
-            <h2 className="product-name">{p.name}</h2>
-            <p className="product-price">${p.price.toFixed(2)}</p>
-            <p className="product-stock">Stock: {p.stock}</p>
-          </div>
-          <table className="spec-table">
-            <tbody>
+      <ul className="product-list">
+        {products.map((p) => (
+          <li key={p.id} className="product">
+            <div className="product-picture">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.image} alt="" />
+              <p className="price-label">{formatMoney(p.price)}</p>
+            </div>
+            <h3>{p.name}</h3>
+            <p className="product-stock">
+              {p.type}, {p.stock} en stock
+            </p>
+            <dl className="specs">
               {Object.entries(p.characteristics).map(([key, value]) => (
-                <tr key={key}>
-                  <th scope="row">{key}</th>
-                  <td>{value}</td>
-                </tr>
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>{value}</dd>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </article>
-      ))}
-    </div>
+            </dl>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => onRequestQuote(p)}
+            >
+              Cotizar {p.name}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -12,14 +12,52 @@ const SPEAKING_THRESHOLD = 0.02;
 // entre palabras.
 const SPEAKING_HOLD_MS = 250;
 
+/** Fallo con un mensaje ya redactado para el cliente. */
+class VoiceError extends Error {}
+
+function describeError(err: unknown): string {
+  if (err instanceof VoiceError) return err.message;
+  if (err instanceof DOMException && err.name === "NotAllowedError") {
+    return "El navegador no tiene permiso para usar el micrófono. Actívalo en la barra de direcciones y vuelve a conectar.";
+  }
+  if (err instanceof DOMException && err.name === "NotFoundError") {
+    return "No se ha encontrado ningún micrófono. Conecta uno y vuelve a intentarlo.";
+  }
+  return "La voz no se ha podido conectar. Vuelve a intentarlo o escribe en el chat.";
+}
+
+/** Traduce la tool call de la voz a una petición para el Deep Agent. */
+function toInstruction(name: string, args: Record<string, unknown>): string {
+  if (name === "search_product") {
+    const query = args.query
+      ? `Busca productos con el término: "${args.query}"`
+      : "Muestra el catálogo completo";
+    return args.max_price ? `${query}, hasta $${args.max_price} por unidad` : query;
+  }
+  if (name === "create_quote" && Array.isArray(args.items)) {
+    const lines = (args.items as { product_id: number; quantity: number }[])
+      .map(
+        (i) =>
+          `${i.quantity} ${i.quantity === 1 ? "unidad" : "unidades"} del producto con id ${i.product_id}`
+      )
+      .join(" y ");
+    return `Genera una cotización de ${lines}`;
+  }
+  return `Ejecuta la acción "${name}" con estos datos: ${JSON.stringify(args)}`;
+}
+
 export function VoiceAgent({
+  speaking,
   onSpeakingChange,
 }: {
+  speaking: boolean;
   onSpeakingChange: (speaking: boolean) => void;
 }) {
   const { agent } = useAgent({ agentId: "comercial_agent" });
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
+  const [consulting, setConsulting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const pcRef = useRef<RTCPeerConnection | null>(null);
   const dcRef = useRef<RTCDataChannel | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -60,6 +98,7 @@ export function VoiceAgent({
 
     lastSoundRef.current = 0;
     onSpeakingChange(false);
+    setConsulting(false);
     setConnected(false);
   }, [onSpeakingChange]);
 
@@ -73,16 +112,24 @@ export function VoiceAgent({
 
   const connect = useCallback(async () => {
     setConnecting(true);
+    setError(null);
     try {
       // 1. Token efímero desde el backend Python
-      const tokenRes = await fetch(`${BACKEND_URL}/realtime-token`);
+      const tokenRes = await fetch(`${BACKEND_URL}/realtime-token`).catch(() => {
+        throw new VoiceError(
+          "El servidor no responde. Comprueba que está en marcha y vuelve a conectar."
+        );
+      });
       if (!tokenRes.ok) {
-        throw new Error(`Token error: ${tokenRes.status}`);
+        console.error("Realtime token error:", tokenRes.status, await tokenRes.text());
+        throw new VoiceError(
+          "OpenAI no ha autorizado la voz. Revisa la clave OPENAI_API_KEY del servidor."
+        );
       }
       const tokenData = await tokenRes.json();
       const ephemeralKey = tokenData.value;
       if (!ephemeralKey) {
-        throw new Error("El backend no devolvió una ephemeral key válida.");
+        throw new Error("El backend no devolvió un token efímero válido.");
       }
 
       // 2. Peer connection WebRTC (con STUN para funcionar detrás de NAT)
@@ -99,6 +146,7 @@ export function VoiceAgent({
           pc.connectionState === "closed"
         ) {
           cleanup();
+          setError("Se ha cortado la conexión de voz. Vuelve a conectarla para seguir.");
         }
       };
 
@@ -172,16 +220,14 @@ export function VoiceAgent({
         call_id: string;
         arguments: string;
       }): Promise<void> => {
+        setConsulting(true);
         try {
           let output: string;
           try {
-            const args = JSON.parse(ev.arguments || "{}");
-            const instruction =
-              ev.name === "search_product"
-                ? `Busca productos con el término: "${args.query ?? ""}"`
-                : ev.name === "create_quote"
-                ? `Genera una cotización para el producto con id ${args.product_id} y cantidad ${args.quantity}`
-                : `Ejecuta la acción "${ev.name}" con estos datos: ${JSON.stringify(args)}`;
+            const instruction = toInstruction(
+              ev.name,
+              JSON.parse(ev.arguments || "{}")
+            );
 
             agent.addMessage({
               id: crypto.randomUUID(),
@@ -189,18 +235,22 @@ export function VoiceAgent({
               content: instruction,
             });
             const { newMessages } = await agent.runAgent();
-            const reply = [...newMessages]
-              .reverse()
-              .find(
-                (m) =>
-                  m.role === "assistant" &&
-                  typeof m.content === "string" &&
-                  m.content.trim()
-              );
-            output = (reply?.content as string | undefined) ?? "Listo.";
+            const lastText = (role: "tool" | "assistant") =>
+              [...newMessages]
+                .reverse()
+                .map((m) => (m.role === role ? m.content : null))
+                .find((c): c is string => typeof c === "string" && c.trim() !== "");
+            const data = lastText("tool");
+            const reply = lastText("assistant");
+            if (!data && !reply) throw new Error("El agente no devolvió respuesta.");
+            // `data` es el resultado exacto de la tool (precios, stock, total):
+            // la voz no depende de lo que el chat haya decidido resumir.
+            output = JSON.stringify({ data, reply });
           } catch (err) {
             console.error("Function call failed:", err);
-            output = "Hubo un problema al procesar la solicitud.";
+            output = JSON.stringify({
+              error: "No se pudo completar la consulta. No hay datos nuevos.",
+            });
           }
           // Devolvemos el resultado al modelo para que continúe y hable la respuesta.
           dc.send(
@@ -216,6 +266,8 @@ export function VoiceAgent({
           dc.send(JSON.stringify({ type: "response.create" }));
         } catch (err) {
           console.error("No se pudo devolver el resultado al Realtime API:", err);
+        } finally {
+          setConsulting(false);
         }
       };
 
@@ -260,6 +312,7 @@ export function VoiceAgent({
       setConnected(true);
     } catch (err) {
       console.error("Voice connection failed:", err);
+      setError(describeError(err));
       // Liberar todo lo creado hasta el fallo (pc, AudioContext, micro…)
       cleanup();
     } finally {
@@ -271,26 +324,51 @@ export function VoiceAgent({
     cleanup();
   }, [cleanup]);
 
+  const status = connecting
+    ? "Conectando…"
+    : !connected
+      ? "Pregunta por voz o escribe en el chat."
+      : speaking
+        ? "Hablando. Puedes interrumpir cuando quieras."
+        : consulting
+          ? "Un momento, lo consulto."
+          : "Te escucho.";
+
   return (
-    <button
-      onClick={connected ? disconnect : connect}
-      disabled={connecting}
-      style={{
-        padding: "14px 28px",
-        border: "1px solid #ddd",
-        borderRadius: 999,
-        background: connected ? "#fee2e2" : "white",
-        color: connected ? "#b91c1c" : "#111",
-        cursor: connecting ? "wait" : "pointer",
-        fontSize: 18,
-        transition: "all 0.2s",
-      }}
-    >
-      {connecting
-        ? "Conectando…"
-        : connected
-        ? "Desconectar voz"
-        : "🎤 Conectar voz"}
-    </button>
+    <div className="voice">
+      {error ? (
+        <p className="voice-status" role="alert">
+          {error}
+        </p>
+      ) : (
+        <p className="voice-status" role="status">
+          {status}
+        </p>
+      )}
+      <button
+        type="button"
+        className={connected ? "voice-button is-connected" : "voice-button"}
+        onClick={connected ? disconnect : connect}
+        disabled={connecting}
+      >
+        <MicIcon />
+        {connected ? "Desconectar voz" : "Conectar voz"}
+      </button>
+    </div>
+  );
+}
+
+function MicIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+      <rect x="9" y="2.5" width="6" height="12" rx="3" fill="currentColor" />
+      <path
+        d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
