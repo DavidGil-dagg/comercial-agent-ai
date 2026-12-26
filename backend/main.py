@@ -23,12 +23,22 @@ from ag_ui_langgraph import add_langgraph_fastapi_endpoint
 from langchain.chat_models import init_chat_model
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.types import Command
+from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import InjectedToolCallId, StructuredTool
 from langchain_core.messages import ToolMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import BaseModel, Field
 
 from catalog import build_quote, search_catalog
+
+
+def _latest(_current, new):
+    """Reducer: gana la última escritura.
+
+    El modelo puede llamar a varias tools en el mismo turno (buscar dos productos
+    a la vez). Sin reducer, LangGraph aborta la ejecución al recibir dos valores.
+    """
+    return new
 
 
 class ComercialAgentState(DeepAgentState):
@@ -39,8 +49,8 @@ class ComercialAgentState(DeepAgentState):
     los filtraría del STATE_SNAPSHOT final que llega al frontend (agent.state).
     """
 
-    catalogView: NotRequired[Optional[list]]
-    quoteView: NotRequired[Optional[dict]]
+    catalogView: NotRequired[Annotated[Optional[list], _latest]]
+    quoteView: NotRequired[Annotated[Optional[dict], _latest]]
 
 app = FastAPI()
 app.add_middleware(
@@ -53,12 +63,40 @@ app.add_middleware(
 # ── Modelo ──
 
 DEFAULT_MODEL = "gpt-6.1-terra"
-MODEL = os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
-# Solo se fija un esfuerzo por defecto para el modelo por defecto: los modelos
-# sin razonamiento (p. ej. gpt-4o) rechazan el parámetro.
-REASONING_EFFORT = os.environ.get("OPENAI_REASONING_EFFORT") or (
-    "low" if MODEL == DEFAULT_MODEL else None
-)
+
+
+def build_chat_model() -> BaseChatModel:
+    """Modelo del chat: uno local si se define LOCAL_MODEL; si no, OpenAI."""
+    local_model = os.environ.get("LOCAL_MODEL")
+    if local_model:
+        # LM Studio imita la API Chat Completions. La clave es de relleno: nunca
+        # se envía la de OpenAI a otro servidor.
+        return init_chat_model(
+            f"openai:{local_model}",
+            base_url=os.environ.get("LOCAL_MODEL_URL") or "http://localhost:1234/v1",
+            api_key="lm-studio",
+            use_responses_api=False,
+            reasoning_effort=os.environ.get("LOCAL_REASONING_EFFORT") or None,
+            # Un modelo local puede tardar en cargarse y en responder.
+            timeout=600,
+            # Para resumir la conversación antes de agotar el contexto cargado.
+            profile={
+                "max_input_tokens": int(os.environ.get("LOCAL_MODEL_CONTEXT") or 16384)
+            },
+        )
+
+    model = os.environ.get("OPENAI_MODEL") or DEFAULT_MODEL
+    effort = os.environ.get("OPENAI_REASONING_EFFORT")
+    # Solo se fija un esfuerzo por defecto para el modelo por defecto: los modelos
+    # sin razonamiento (p. ej. gpt-4o) rechazan el parámetro.
+    if not effort and model == DEFAULT_MODEL:
+        effort = "low"
+    return init_chat_model(
+        f"openai:{model}",
+        use_responses_api=True,
+        **({"reasoning": {"effort": effort}} if effort else {}),
+    )
+
 
 # ── Prompts (chat y voz comparten las mismas reglas de venta) ──
 
@@ -72,6 +110,7 @@ recomendarle lo que le encaja y prepararle la cotización.
   totales, SOLO de `create_quote`. No los calcules ni los recuerdes tú.
 - Si un dato no aparece en el resultado (garantía, envío, impuestos, descuentos,
   plazos, compatibilidad), di que no lo tienes. No lo supongas ni lo prometas.
+- Los precios están en dólares: escríbelos siempre con "$", nunca en otra moneda.
 - Consulta el catálogo antes de afirmar que vendes algo o que no lo vendes.
 
 # Búsqueda
@@ -83,6 +122,8 @@ recomendarle lo que le encaja y prepararle la cotización.
 - Si el cliente da un presupuesto por unidad, pásalo en `max_price`.
 
 # Recomendación
+- Aplica estas reglas cuando el cliente busca consejo. Si ya te dice qué quiere y
+  cuántas unidades, no le preguntes por el uso: ve directamente a la cotización.
 - Recomienda una opción y explica por qué con una característica concreta ligada
   al uso que te ha contado. Si no sabes el uso y cambia la recomendación,
   haz una sola pregunta.
@@ -93,6 +134,9 @@ recomendarle lo que le encaja y prepararle la cotización.
 # Cotización
 - Cuando estén claros producto y cantidad, llama a `create_quote` sin pedir
   confirmación. Si falta la cantidad, pregúntala.
+- Un producto está claro si solo uno del catálogo encaja con lo que pide, aunque no
+  diga el nombre exacto. Si pide "cotiza 2 laptops" y solo hay una, búscala y crea
+  la cotización en ese mismo turno. Pregunta cuál quiere solo si encajan varios.
 - Incluye en una sola llamada todos los productos del pedido. Si el cliente cambia
   algo, vuelve a llamar con el pedido COMPLETO actualizado, no solo con el cambio.
 - Si devuelve `error`, explica el motivo y propón una salida (por ejemplo, cotizar
@@ -251,12 +295,8 @@ register_harness_profile(
     ),
 )
 
-_model_options = {"reasoning": {"effort": REASONING_EFFORT}} if REASONING_EFFORT else {}
-
 agent = create_deep_agent(
-    model=init_chat_model(
-        f"openai:{MODEL}", use_responses_api=True, **_model_options
-    ),
+    model=build_chat_model(),
     tools=[search_product, create_quote],
     middleware=[CopilotKitMiddleware()],
     system_prompt=CHAT_SYSTEM_PROMPT,
